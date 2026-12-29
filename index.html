@@ -59,7 +59,7 @@ nav b i{font-style:normal;color:var(--ac)}.search{display:flex;flex:1;min-width:
 <div id="tabs"><button data-v="home"><i>⌂</i>Início</button><button data-v="find"><i>⌕</i>Busca</button><button data-v="hist"><i>↺</i>Histórico</button><button id="add"><i>＋</i>Enviar</button><button data-v="saved"><i>♡</i>Salvos</button></div>
 <main>
 <section id="home"><div id="hero"><div id="bg"></div><div id="htext"><b>Estante Rubra</b><h1 id="htitle"></h1><p id="hsub"></p><p id="hname"></p><button class="pri" id="hread"></button> <button id="hmore">Explorar biblioteca</button><span id="dots"></span></div><div id="stack"></div></div><input type="file" id="file" multiple accept=".pdf,.cbz,.zip,.epub,.txt,image/*" hidden><div class="wrap"><h2>Continuar lendo</h2><div class="grid" id="recent"></div></div></section>
-<section id="lib" hidden><h2 id="ttl">Biblioteca</h2><div class="bar"><select id="cat" aria-label="Categoria"><option value="">Todas as categorias</option><option>Marvel</option><option>DC</option><option>Gibis</option><option>Livros</option></select><select id="filter" aria-label="Filtrar"><option value="all">Todos</option><option value="fav">Favoritos</option><option value="new">Não lidos</option><option value="going">Em leitura</option><option value="done">Concluídos</option><option value="s4">4 estrelas ou mais</option></select><select id="sort" aria-label="Ordenar"><option value="added">Enviados recentemente</option><option value="opened">Lidos recentemente</option><option value="title">Título A–Z</option><option value="stars">Mais estrelas</option></select></div><div class="grid" id="books"></div></section>
+<section id="lib" hidden><h2 id="ttl">Biblioteca</h2><div class="bar"><select id="cat" aria-label="Categoria"><option value="">Todas as categorias</option><option>Marvel</option><option>DC</option><option>Gibis</option><option>Livros</option></select><select id="filter" aria-label="Filtrar"><option value="all">Todos</option><option value="fav">Favoritos</option><option value="new">Não lidos</option><option value="going">Em leitura</option><option value="done">Concluídos</option><option value="s4">4 estrelas ou mais</option></select><select id="sort" aria-label="Ordenar"><option value="saga">Por categoria e saga</option><option value="added">Enviados recentemente</option><option value="opened">Lidos recentemente</option><option value="title">Título A–Z</option><option value="stars">Mais estrelas</option></select></div><div class="grid" id="books"></div></section>
 </main>
 <div id="reader" hidden>
 <div class="tools" id="top"><button id="back">← Voltar</button><div class="info"><b id="rt"></b><small id="rs"></small></div><button data-m="bal">💬 Balões</button><button id="one">▯ 1 página</button><button id="two">▯▯ 2 páginas</button><button id="full" aria-label="Tela cheia">⛶</button><button data-m="hl">Grifar</button><button data-m="dic">Dicionário</button><button id="mark">Marcar página</button><button id="go">Ir à marca</button></div>
@@ -141,11 +141,33 @@ async function classify(b){
  await save(b);list();
 }
 function menu(){$('#cats').replaceChildren(...['',...CATS].map(c=>{const e=document.createElement('button');e.textContent=`${c||'Todas'} (${books.filter(b=>!c||b.cat===c).length})`;e.onclick=()=>{$('#cat').value=c;go('lib');e.blur()};return e}))}
+const EVENTS=[['Guerra Civil',/guerra civil|civil war/],['Guerras Secretas',/guerras? secretas?|secret wars?/],['Invasão Secreta',/invas[aã]o secreta|secret invasion/],['Desafio Infinito',/desafio infinito|manopla do infinito|infinity gauntlet/],['Dinastia M',/dinastia m\b|house of m\b/],['Era do Apocalipse',/era (do|de) apocalipse|age of apocalypse/],['Aniquilação',/aniquila[cç][aã]o|annihilation/],['Crise nas Infinitas Terras',/infinitas terras|infinite earths/],['Crise Infinita',/crise infinita|infinite crisis/],['Crise Final',/crise final|final crisis/],['Ponto de Ignição',/ponto de igni[cç][aã]o|flashpoint/],['A Noite Mais Densa',/noite mais densa|blackest night/],['A Queda do Morcego',/queda do morcego|knightfall/]];
+function saga(b){
+ if(b.saga)return b.saga;
+ const low=b.title.toLowerCase().replace(/[_.]+/g,' '),known=EVENTS.find(e=>e[1].test(low));if(known)return known[0];
+ const t=b.title.replace(/[_.]+/g,' ').replace(/\[[^\]]*\]|\([^)]*\)/g,' ').replace(/\s*(#|\bn[º°]|\b(vol(ume)?|ed(i[cç][aã]o)?|cap([ií]tulo)?|parte|tomo)\b)\s*\d+.*$/i,'').replace(/[\s-–]+\d{1,4}(\s*de\s*\d+)?(\s+[-–].*)?$/i,'').replace(/[-–:\s]+$/,'').replace(/\s+/g,' ').trim();
+ return t||b.title;
+}
+const key=t=>t.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/[^a-z0-9]/g,'');
+function grouped(el,a){
+ el.className='';el.replaceChildren();
+ for(const c of CATS){
+  const inCat=a.filter(b=>b.cat===c);if(!inCat.length)continue;
+  const h=document.createElement('h2');h.textContent=c;el.append(h);
+  const g=new Map();for(const b of inCat){const n=saga(b),k=key(n);if(!g.has(k))g.set(k,{n,items:[]});g.get(k).items.push(b)}
+  for(const{n,items}of[...g.values()].sort((x,y)=>x.n.localeCompare(y.n))){
+   const t=document.createElement('h3'),grid=document.createElement('div');t.textContent=`${n} (${items.length})`;t.style.cssText='margin:18px 0 8px;border-bottom:1px solid var(--ln)';grid.className='grid';
+   grid.append(...items.sort((x,y)=>x.title.localeCompare(y.title,undefined,{numeric:true})).map(card));el.append(t,grid);
+  }
+ }
+ if(!a.length)el.textContent='Nenhum título encontrado. Mude a busca ou envie um arquivo.';
+}
 function card(b){
  const d=document.createElement('div');
  d.innerHTML=`<img class="cv" alt="Abrir" src="${b.cover}"><h3></h3><small>${b.opened?Math.round((b.last+1)/b.n*100)+'% lido':b.n+' páginas'}</small><div>${[1,2,3,4,5].map(i=>`<button data-s="${i}" class="${i<=b.stars?'lit':''}" aria-label="${i} estrelas">★</button>`).join('')}</div><button class="f ${b.fav?'lit':''}">${b.fav?'♥ Favorito':'♡ Favoritar'}</button> <button class="x">Excluir</button>`;
  d.querySelector('h3').textContent=b.title;
  const sel=document.createElement('select');sel.setAttribute('aria-label','Categoria');CATS.forEach(c=>sel.add(new Option(c)));sel.value=b.cat;sel.onchange=()=>{b.cat=sel.value;save(b);list()};d.querySelector('h3').after(sel);
+ const sg=document.createElement('input');sg.value=saga(b);sg.title='Saga (toque para corrigir)';sg.setAttribute('aria-label','Saga');sg.style.cssText='width:100%;padding:3px;font-size:.85rem';sg.onchange=()=>{b.saga=sg.value.trim();save(b);list()};sel.after(sg);
  d.querySelector('img').onclick=()=>read(b);
  d.querySelectorAll('[data-s]').forEach(s=>s.onclick=()=>{b.stars=b.stars==s.dataset.s?0:+s.dataset.s;save(b);list()});
  d.querySelector('.f').onclick=()=>{b.fav=!b.fav;save(b);list()};
@@ -172,7 +194,8 @@ function list(){
  fill($('#recent'),books.filter(b=>b.opened).sort((a,b)=>b.opened-a.opened).slice(0,5),'Nada em leitura. Envie um arquivo ou abra um na Biblioteca.');
  const q=$('#q').value.toLowerCase(),f=$('#filter').value,s=$('#sort').value,done=b=>b.opened&&b.last>=b.n-1;
  const test={all:()=>1,fav:b=>b.fav,new:b=>!b.opened,going:b=>b.opened&&!done(b),done,s4:b=>b.stars>=4}[f];
- fill($('#books'),books.filter(b=>b.title.toLowerCase().includes(q)&&(!cat||b.cat===cat)&&test(b)&&(view!=='hist'||b.opened)&&(view!=='saved'||b.fav)).sort((a,b)=>view==='hist'?b.opened-a.opened:s==='title'?a.title.localeCompare(b.title):b[s]-a[s]),'Nenhum título encontrado. Mude a busca ou envie um arquivo.');
+ const found=(books.filter(b=>(b.title+' '+saga(b)).toLowerCase().includes(q)&&(!cat||b.cat===cat)&&test(b)&&(view!=='hist'||b.opened)&&(view!=='saved'||b.fav)).sort((a,b)=>view==='hist'?b.opened-a.opened:s==='title'?a.title.localeCompare(b.title):b[s]-a[s]));
+ if(s==='saga'&&(view==='lib'||view==='find'))grouped($('#books'),found);else{$('#books').className='grid';fill($('#books'),found,'Nenhum título encontrado. Mude a busca ou envie um arquivo.')}
 }
 function go(v){view=v;$('#home').hidden=v!=='home';$('#lib').hidden=v==='home';$('#ttl').textContent={find:'Busca',hist:'Histórico',saved:'Salvos'}[v]||'Biblioteca';scrollTo(0,0);all('[data-v]').forEach(b=>b.classList.toggle('on',b.dataset.v===v));list();if(v==='find')$('#q').focus()}
 async function read(b){
